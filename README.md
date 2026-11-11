@@ -18,7 +18,6 @@ Requires Node.js 22.19+ and a current Pi installation. Pi supplies its core pack
 
 ### Skills
 
-- `agy-cli`: requires the Antigravity CLI; optionally integrates with Herdr.
 - `sourcegraph`: requires Deno and network access to sourcegraph.com.
 
 Use `pi config` to disable resources you do not need.

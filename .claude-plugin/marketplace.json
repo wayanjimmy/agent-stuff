@@ -5,7 +5,6 @@
       "name": "jimbopi",
       "source": "./",
       "skills": [
-        "./pi-skills/agy-cli",
         "./pi-skills/sourcegraph"
       ]
     }
