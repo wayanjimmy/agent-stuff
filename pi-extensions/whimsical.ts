@@ -173,11 +173,15 @@ function pickRandom(): string {
 }
 
 export default function (pi: ExtensionAPI) {
-  pi.on("turn_start", async (_event, ctx) => {
-    ctx.ui.setWorkingMessage(pickRandom());
+  pi.on("turn_start", (_event, ctx) => {
+    if (ctx.mode === "tui") {
+      ctx.ui.setWorkingMessage(pickRandom());
+    }
   });
 
-  pi.on("turn_end", async (_event, ctx) => {
-    ctx.ui.setWorkingMessage();
+  pi.on("agent_settled", (_event, ctx) => {
+    if (ctx.mode === "tui") {
+      ctx.ui.setWorkingMessage();
+    }
   });
 }

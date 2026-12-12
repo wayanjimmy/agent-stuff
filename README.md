@@ -1,6 +1,6 @@
 # jimbopi
 
-Pi extensions and skills. Tested against **Pi 1.0.0**.
+Pi extensions and skills. Tested against **Pi 1.10.0**.
 
 ## Install
 

@@ -1,5 +1,27 @@
+import { open } from "node:fs/promises";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { BorderedLoader, SessionManager } from "@earendil-works/pi-coding-agent";
+
+async function readSessionId(sessionFile: string): Promise<string | undefined> {
+  try {
+    const fileHandle = await open(sessionFile, "r");
+    try {
+      const { bytesRead, buffer } = await fileHandle.read({
+        buffer: Buffer.alloc(4096),
+        offset: 0,
+        length: 4096,
+        position: 0,
+      });
+      const firstLine = buffer.toString("utf8", 0, bytesRead).split("\n")[0];
+      const header = JSON.parse(firstLine) as { id?: unknown };
+      return typeof header.id === "string" && header.id ? header.id : undefined;
+    } finally {
+      await fileHandle.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
 
 export default function (pi: ExtensionAPI) {
   let previousSessionFile: string | undefined;
@@ -22,53 +44,43 @@ export default function (pi: ExtensionAPI) {
 
       const prompt = await ctx.ui.custom<string>((tui, theme, _kb, done) => {
         const loader = new BorderedLoader(tui, theme, "Finding previous session...");
-        loader.onAbort = () => done("");
+        let finished = false;
+        const finish = (value: string) => {
+          if (finished) return;
+          finished = true;
+          done(value);
+        };
+        loader.onAbort = () => finish("");
 
         const findPrompt = async () => {
-          let sessionFile = previousSessionFile;
+          let sessionId = previousSessionFile
+            ? await readSessionId(previousSessionFile)
+            : undefined;
 
           // Fallback: find most recent session (excluding current)
-          if (!sessionFile) {
-            const sessions = await SessionManager.list(ctx.cwd);
+          if (!sessionId && !loader.signal.aborted) {
+            const sessionDir = ctx.sessionManager.getSessionDir() || undefined;
+            const sessions = await SessionManager.list(
+              ctx.cwd,
+              sessionDir,
+              undefined,
+              loader.signal,
+            );
             const currentFile = ctx.sessionManager.getSessionFile();
             const prev = sessions.find((s) => s.path !== currentFile);
-            if (prev) {
-              sessionFile = prev.path;
-            }
+            sessionId = prev?.id;
           }
 
-          if (!sessionFile) {
+          if (!sessionId || loader.signal.aborted) {
             return "";
           }
 
-          // Resolve the UUID from the session header (fast, reads first line only)
-          try {
-            const { open } = await import("node:fs/promises");
-            const fileHandle = await open(sessionFile, "r");
-            const { bytesRead, buffer } = await (async () => {
-              try {
-                return await fileHandle.read({
-                  buffer: Buffer.alloc(4096),
-                  offset: 0,
-                  length: 4096,
-                  position: 0,
-                });
-              } finally {
-                await fileHandle.close();
-              }
-            })();
-
-            const firstLine = buffer.toString("utf8", 0, bytesRead).split("\n")[0];
-            const header = JSON.parse(firstLine);
-            return `Read the conversation at \`xurl pi/${header.id}\` using xurl and summarize what I was working on`;
-          } catch {
-            return "";
-          }
+          return `Read the conversation at \`xurl pi/${sessionId}\` using xurl and summarize what I was working on`;
         };
 
         findPrompt()
-          .then(done)
-          .catch(() => done(""));
+          .then(finish)
+          .catch(() => finish(""));
 
         return loader;
       });
